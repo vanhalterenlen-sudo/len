@@ -283,6 +283,27 @@ struct MindCalendarView: View {
                             }
                         }
                     }
+
+                    if !store.goals.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Goals")
+                                .font(.title3.bold())
+                            ForEach(store.goals) { goal in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text(goal.title)
+                                        Spacer()
+                                        Text("\(Int(goal.progress * 100))%")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    ProgressView(value: goal.progress)
+                                }
+                                .padding()
+                                .background(.background)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                            }
+                        }
+                    }
                 }
                 .padding()
             }

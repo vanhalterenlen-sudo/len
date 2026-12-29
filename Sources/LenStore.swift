@@ -14,31 +14,11 @@ struct MindTask: Identifiable, Codable, Hashable {
     var isDone: Bool
 }
 
-enum RoutinePeriod: String, Codable, CaseIterable, Identifiable {
-    case morning, midday, evening
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .morning: return "Morgens"
-        case .midday: return "Mittags"
-        case .evening: return "Abends"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .morning: return "sunrise.fill"
-        case .midday: return "sun.max.fill"
-        case .evening: return "moon.stars.fill"
-        }
-    }
-}
-
 struct MindRoutine: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
     var steps: [String]
     var completedDates: [String]
-    var period: RoutinePeriod
 }
 
 struct MindCountdown: Identifiable, Codable, Hashable {
@@ -72,11 +52,7 @@ final class MindStore {
         MindCategory(id: UUID(), name: "Schule")
     ]
     var tasks: [MindTask] = []
-    var routines: [MindRoutine] = [
-        MindRoutine(id: UUID(), name: "Morgenroutine", steps: ["Aufstehen", "Wasser trinken", "Tagesplan prüfen"], completedDates: [], period: .morning),
-        MindRoutine(id: UUID(), name: "Mittagsroutine", steps: ["Pause machen", "Wasser trinken", "Tagesplan prüfen"], completedDates: [], period: .midday),
-        MindRoutine(id: UUID(), name: "Abendroutine", steps: ["Aufgaben abschließen", "Morgen vorbereiten", "Schlafen"], completedDates: [], period: .evening)
-    ]
+    var routines: [MindRoutine] = []
     var countdowns: [MindCountdown] = []
     var goals: [MindGoal] = []
 
@@ -117,6 +93,19 @@ final class MindStore {
         let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
         categories.append(MindCategory(id: UUID(), name: value))
+        save()
+    }
+
+    func addRoutine(name: String, steps: [String]) {
+        let routineName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanSteps = steps.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !routineName.isEmpty else { return }
+        routines.append(MindRoutine(id: UUID(), name: routineName, steps: cleanSteps, completedDates: []))
+        save()
+    }
+
+    func deleteRoutine(_ routine: MindRoutine) {
+        routines.removeAll { $0.id == routine.id }
         save()
     }
 

@@ -191,7 +191,7 @@ struct RoutineCard: View {
                 Text(routine.name)
                     .font(.headline)
                     .lineLimit(2)
-                Text("(routine.steps.count) Schritte")
+                Text("\(routine.steps.count) Schritte")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -527,8 +527,16 @@ struct TasksView: View {
                     }
                 }
 
-                Section("iMessage") {
-                    Text("Mind kann Aufgaben über Nachrichten teilen. Das Lesen fremder iMessage-Nachrichten ist durch iOS aus Datenschutzgründen nicht erlaubt.")
+                Section("iMessage & Kurzbefehle") {
+                    Label("Aufgaben per iMessage übernehmen", systemImage: "message.badge.filled.fill")
+                    Text("Mind kann iMessage-Nachrichten nicht selbst lesen. Du kannst aber in Kurzbefehle eine persönliche Automation für Nachrichten deiner Mutter einrichten. Der Nachrichtentext wird dann an „Aufgabe zu Mind hinzufügen“ übergeben.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Kurzbefehle") {
+                    Label("Aufgabe zu Mind hinzufügen", systemImage: "plus.circle")
+                    Text("Damit kannst du z. B. aus einer Nachricht direkt eine neue Mind-Aufgabe erstellen.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

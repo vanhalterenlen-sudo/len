@@ -48,6 +48,7 @@ struct ChecklistHome: View {
     @State private var selectedRoutine: MindRoutine?
     @State private var showTask = false
     @State private var showCategory = false
+    @State private var showRoutine = false
 
     var body: some View {
         NavigationStack {
@@ -65,16 +66,41 @@ struct ChecklistHome: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Routinen")
-                            .font(.title2.bold())
+                        HStack {
+                            Text("Routinen")
+                                .font(.title2.bold())
+                            Spacer()
+                            Button { showRoutine = true } label: {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.plain)
+                        }
 
-                        HStack(spacing: 12) {
-                            ForEach(RoutinePeriod.allCases) { period in
-                                RoutinePeriodCard(
-                                    period: period,
-                                    routine: store.routines.first(where: { $0.period == period })
-                                ) {
-                                    selectedRoutine = store.routines.first(where: { $0.period == period })
+                        if store.routines.isEmpty {
+                            Button { showRoutine = true } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "plus")
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Eigene Routine hinzufügen")
+                                            .font(.headline)
+                                        Text("Zum Beispiel morgens, beim Sport oder abends.")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding()
+                                .foregroundStyle(.primary)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                                ForEach(store.routines) { routine in
+                                    RoutineCard(routine: routine) { selectedRoutine = routine }
                                 }
                             }
                         }
@@ -144,6 +170,7 @@ struct ChecklistHome: View {
             }
             .sheet(isPresented: $showTask) { NewMindTaskView() }
             .sheet(isPresented: $showCategory) { NewCategoryView() }
+            .sheet(isPresented: $showRoutine) { NewRoutineView() }
             .sheet(item: $selectedRoutine) { routine in
                 RoutineDetailView(routine: routine)
             }
@@ -151,37 +178,22 @@ struct ChecklistHome: View {
     }
 }
 
-struct RoutinePeriodCard: View {
+struct RoutineCard: View {
     @Environment(MindStore.self) private var store
-    let period: RoutinePeriod
-    let routine: MindRoutine?
+    let routine: MindRoutine
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: period.icon)
+                Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "arrow.clockwise.circle")
                     .font(.title2)
-
-                Text(period.title)
+                Text(routine.name)
                     .font(.headline)
-
-                if let routine {
-                    Text(routine.name)
-                        .font(.caption)
-                        .lineLimit(2)
-
-                    HStack(spacing: 4) {
-                        Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "circle")
-                        Text("\(routine.steps.count) Schritte")
-                    }
-                    .font(.caption2)
+                    .lineLimit(2)
+                Text("(routine.steps.count) Schritte")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                } else {
-                    Text("Keine Routine")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
             .frame(maxWidth: .infinity, minHeight: 125, alignment: .leading)
             .padding(14)
@@ -217,10 +229,57 @@ struct RoutineDetailView: View {
                     }
                 }
             }
-            .navigationTitle(routine.period.title)
+            .navigationTitle(routine.name)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            store.deleteRoutine(routine)
+                            dismiss()
+                        } label: {
+                            Label("Routine löschen", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct NewRoutineView: View {
+    @Environment(MindStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var stepsText = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Routine") {
+                    TextField("Name der Routine", text: $name)
+                    Text("Der Name ist frei wählbar – z. B. „Morgens um 6“, „Vor dem Training“ oder „Abends“.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Section("Schritte") {
+                    TextField("Ein Schritt pro Zeile", text: $stepsText, axis: .vertical)
+                        .lineLimit(3...10)
+                }
+            }
+            .navigationTitle("Neue Routine")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Hinzufügen") {
+                        store.addRoutine(name: name, steps: stepsText.components(separatedBy: .newlines))
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }

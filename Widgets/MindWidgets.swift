@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 import AppIntents
+import ActivityKit
 
 struct ToggleTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Aufgabe abhaken"
@@ -34,6 +35,8 @@ struct MindEntry: TimelineEntry {
     let routines: [MindRoutine]
     let streak: Int
     let today: String
+    var done: Int { tasks.filter(\.isDone).count }
+    var open: Int { tasks.count - done }
 }
 
 struct MindConfig: WidgetConfigurationIntent {
@@ -45,7 +48,6 @@ struct MindProvider: AppIntentTimelineProvider {
         let store = MindStore()
         return MindEntry(date: .now, tasks: store.todayTasks.sorted { !$0.isDone && $1.isDone }, routines: store.routines, streak: store.currentStreak, today: store.todayKey)
     }
-
     func placeholder(in context: Context) -> MindEntry {
         MindEntry(date: .now, tasks: [], routines: [], streak: 0, today: "")
     }
@@ -63,27 +65,28 @@ struct CheckRow: View {
         HStack {
             Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundStyle(done ? .indigo : .secondary)
             Text(title).strikethrough(done).lineLimit(1)
-            Spacer()
+            Spacer(minLength: 0)
         }
         .font(.subheadline)
     }
 }
 
-struct TodayView: View {
+struct ListView: View {
     let entry: MindEntry
+    let title: String
+    let routines: Int
+    let tasks: Int
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("Heute").font(.headline)
-            ForEach(entry.routines.prefix(3)) { routine in
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            ForEach(entry.routines.prefix(routines)) { routine in
                 Button(intent: ToggleRoutineIntent(id: routine.id)) {
                     CheckRow(title: routine.name, done: routine.completedDates.contains(entry.today))
                 }
             }
-            Divider()
-            ForEach(entry.tasks.prefix(6)) { task in
+            ForEach(entry.tasks.prefix(tasks)) { task in
                 Button(intent: ToggleTaskIntent(id: task.id)) { CheckRow(title: task.title, done: task.isDone) }
             }
-            if entry.tasks.isEmpty { Text("Keine Aufgaben für heute").font(.caption).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
         }
         .buttonStyle(.plain)
@@ -114,48 +117,104 @@ struct CalendarGridView: View {
     }
 }
 
-struct StreakView: View {
+struct ProgressRing: View {
     let entry: MindEntry
     var body: some View {
-        VStack(spacing: 6) {
-            Text("🔥 \(entry.streak)").font(.largeTitle.bold())
-            Text("Tage in Folge").font(.caption)
-            Gauge(value: Double(entry.tasks.filter(\.isDone).count), in: 0...Double(max(entry.tasks.count, 1))) {
-                Text("Heute")
-            }
-            .tint(.indigo)
+        Gauge(value: Double(entry.done), in: 0...Double(max(entry.tasks.count, 1))) {
+            Text("Heute")
+        } currentValueLabel: {
+            Text("\(entry.done)")
         }
+        .gaugeStyle(.accessoryCircularCapacity)
+        .tint(.indigo)
     }
+}
+
+func mindWidget<V: View>(_ kind: String, _ name: String, _ families: [WidgetFamily], @ViewBuilder view: @escaping (MindEntry) -> V) -> some WidgetConfiguration {
+    AppIntentConfiguration(kind: kind, intent: MindConfig.self, provider: MindProvider()) { entry in
+        view(entry).containerBackground(.background, for: .widget)
+    }
+    .configurationDisplayName(name)
+    .supportedFamilies(families)
 }
 
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "today", intent: MindConfig.self, provider: MindProvider()) {
-            TodayView(entry: $0).containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Heute")
-        .description("Checkliste und Routinen abhaken")
-        .supportedFamilies([.systemLarge])
+        mindWidget("today", "Heute", [.systemLarge]) { ListView(entry: $0, title: "Heute", routines: 3, tasks: 7) }
     }
 }
-
+struct RoutineWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("routine", "Routinen", [.systemSmall, .systemMedium]) { ListView(entry: $0, title: "Routinen", routines: 4, tasks: 0) }
+    }
+}
+struct TaskWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("tasks", "Aufgaben", [.systemSmall, .systemMedium]) { ListView(entry: $0, title: "Aufgaben", routines: 0, tasks: 4) }
+    }
+}
 struct CalendarWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "calendar", intent: MindConfig.self, provider: MindProvider()) {
-            CalendarGridView(date: $0.date).containerBackground(.background, for: .widget)
+        mindWidget("calendar", "Kalender", [.systemSmall]) { CalendarGridView(date: $0.date) }
+    }
+}
+struct StreakWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("streak", "Streak", [.systemSmall]) { entry in
+            VStack(spacing: 6) {
+                Text("🔥 \(entry.streak)").font(.largeTitle.bold())
+                Text("Tage in Folge").font(.caption)
+            }
         }
-        .configurationDisplayName("Kalender")
-        .supportedFamilies([.systemSmall])
+    }
+}
+struct RingWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("ring", "Fortschritt", [.accessoryCircular]) { ProgressRing(entry: $0) }
+    }
+}
+struct NextWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("next", "Nächste Aufgabe", [.accessoryRectangular, .accessoryInline]) { entry in
+            Text(entry.tasks.first { !$0.isDone }?.title ?? "Alles erledigt").lineLimit(2)
+        }
+    }
+}
+struct OpenWidget: Widget {
+    var body: some WidgetConfiguration {
+        mindWidget("open", "Offene Aufgaben", [.accessoryCircular]) { entry in
+            VStack {
+                Text("\(entry.open)").font(.title.bold())
+                Text("offen").font(.caption2)
+            }
+        }
     }
 }
 
-struct StreakWidget: Widget {
+struct MorningLiveActivity: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "streak", intent: MindConfig.self, provider: MindProvider()) {
-            StreakView(entry: $0).containerBackground(.background, for: .widget)
+        ActivityConfiguration(for: RoutineAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(context.attributes.name).font(.headline)
+                ForEach(Array(context.attributes.steps.enumerated()), id: \.offset) { index, step in
+                    Button(intent: ToggleStepIntent(index: index)) {
+                        CheckRow(title: step, done: context.state.done.indices.contains(index) && context.state.done[index])
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding()
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.bottom) { Text(context.attributes.name) }
+            } compactLeading: {
+                Image(systemName: "sun.max.fill")
+            } compactTrailing: {
+                Text("\(context.state.done.filter { $0 }.count)/\(context.state.done.count)")
+            } minimal: {
+                Image(systemName: "sun.max.fill")
+            }
         }
-        .configurationDisplayName("Streak")
-        .supportedFamilies([.systemSmall])
     }
 }
 
@@ -163,7 +222,13 @@ struct StreakWidget: Widget {
 struct MindWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        RoutineWidget()
+        TaskWidget()
         CalendarWidget()
         StreakWidget()
+        RingWidget()
+        NextWidget()
+        OpenWidget()
+        MorningLiveActivity()
     }
 }

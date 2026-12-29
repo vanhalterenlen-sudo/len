@@ -11,6 +11,7 @@ final class MindNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
 
 enum MindNotifications {
     static func refresh(openTasks: Int, activeToday: Bool, countdowns: [(String, Date)]) {
+        Task { @MainActor in MorningActivity.sync() }
         let center = UNUserNotificationCenter.current()
         center.delegate = MindNotificationDelegate.shared
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
@@ -25,7 +26,6 @@ enum MindNotifications {
         var count = 0
         let calendar = Calendar.current
 
-        // iOS behält maximal 64 geplante Mitteilungen
         func add(_ title: String, _ body: String, _ parts: DateComponents, repeats: Bool) {
             guard count < 64 else { return }
             count += 1

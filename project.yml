@@ -36,6 +36,7 @@ targets:
       - Widgets
       - Sources/LenStore.swift
       - Sources/MindNotifications.swift
+      - Sources/MindActivity.swift
     info:
       path: WidgetInfo.plist
       properties:

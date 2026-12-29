@@ -45,52 +45,87 @@ struct MindRootView: View {
 
 struct ChecklistHome: View {
     @Environment(MindStore.self) private var store
+    @State private var selectedRoutine: MindRoutine?
     @State private var showTask = false
     @State private var showCategory = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Mind")
                                 .font(.largeTitle.bold())
-                            Text("Deine Checkliste für heute")
+                            Text("Dein Tag")
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         StreakBadge(streak: store.currentStreak)
                     }
 
-                    ForEach(store.categories) { category in
-                        ChecklistCategory(category: category)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Routinen")
+                            .font(.title2.bold())
+
+                        HStack(spacing: 12) {
+                            ForEach(RoutinePeriod.allCases) { period in
+                                RoutinePeriodCard(
+                                    period: period,
+                                    routine: store.routines.first(where: { $0.period == period })
+                                ) {
+                                    selectedRoutine = store.routines.first(where: { $0.period == period })
+                                }
+                            }
+                        }
                     }
 
-                    if !store.routines.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Routinen")
-                                .font(.title3.bold())
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Tagescheckliste")
+                                .font(.title2.bold())
+                            Spacer()
+                            Text("\(store.tasks.filter { $0.dueDate.map { Calendar.current.isDateInToday($0) } ?? true }.filter { !$0.isDone }.count) offen")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
 
-                            ForEach(store.routines) { routine in
-                                Button {
-                                    store.completeRoutine(routine)
-                                } label: {
-                                    HStack {
-                                        Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "circle")
-                                        VStack(alignment: .leading) {
-                                            Text(routine.name).font(.headline)
-                                            Text("\(routine.steps.count) Schritte")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                        let todayTasks = store.tasks.filter {
+                            $0.dueDate.map { Calendar.current.isDateInToday($0) } ?? true
+                        }
+
+                        if todayTasks.isEmpty {
+                            Text("Noch keine Aufgaben für heute.")
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                                .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(todayTasks) { task in
+                                    Button { store.toggleTask(task) } label: {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
+                                            Text(task.title)
+                                                .strikethrough(task.isDone)
+                                            Spacer()
+                                            if let category = store.categories.first(where: { $0.id == task.categoryID }) {
+                                                Text(category.name)
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
-                                        Spacer()
+                                        .padding(.vertical, 12)
+                                        .foregroundStyle(.primary)
                                     }
-                                    .padding()
-                                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                                    .buttonStyle(.plain)
+                                    if task.id != todayTasks.last?.id {
+                                        Divider()
+                                    }
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .padding(.horizontal)
+                            .glassEffect(.regular, in: .rect(cornerRadius: 18))
                         }
                     }
                 }
@@ -109,6 +144,85 @@ struct ChecklistHome: View {
             }
             .sheet(isPresented: $showTask) { NewMindTaskView() }
             .sheet(isPresented: $showCategory) { NewCategoryView() }
+            .sheet(item: $selectedRoutine) { routine in
+                RoutineDetailView(routine: routine)
+            }
+        }
+    }
+}
+
+struct RoutinePeriodCard: View {
+    @Environment(MindStore.self) private var store
+    let period: RoutinePeriod
+    let routine: MindRoutine?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: period.icon)
+                    .font(.title2)
+
+                Text(period.title)
+                    .font(.headline)
+
+                if let routine {
+                    Text(routine.name)
+                        .font(.caption)
+                        .lineLimit(2)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "circle")
+                        Text("\(routine.steps.count) Schritte")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                } else {
+                    Text("Keine Routine")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 125, alignment: .leading)
+            .padding(14)
+            .foregroundStyle(.primary)
+            .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct RoutineDetailView: View {
+    @Environment(MindStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let routine: MindRoutine
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section(routine.name) {
+                    ForEach(routine.steps, id: \.self) { step in
+                        Label(step, systemImage: "circle")
+                    }
+                }
+
+                Section {
+                    Button {
+                        store.completeRoutine(routine)
+                    } label: {
+                        Label(
+                            store.isRoutineDoneToday(routine) ? "Heute erledigt" : "Routine für heute abschließen",
+                            systemImage: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "checkmark.circle"
+                        )
+                    }
+                }
+            }
+            .navigationTitle(routine.period.title)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
         }
     }
 }

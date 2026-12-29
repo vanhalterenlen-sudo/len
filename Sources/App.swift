@@ -1,14 +1,13 @@
 import SwiftUI
 
 @main
-struct LenApp: App {
+struct MindApp: App {
     @State private var store = LenStore()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(store)
-                .preferredColorScheme(.light)
         }
     }
 }
@@ -84,7 +83,7 @@ struct TodayView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Len")
+            .navigationTitle("Mind")
         }
     }
 
@@ -114,23 +113,6 @@ struct PlanView: View {
                     }
                     .onDelete { offsets in
                         store.deleteTasks(at: offsets)
-                    }
-                }
-
-                Section("Gewohnheiten") {
-                    ForEach(store.habits) { habit in
-                        Button {
-                            store.toggleHabit(habit)
-                        } label: {
-                            HStack {
-                                Image(systemName: habit.completedToday ? "checkmark.circle.fill" : "circle")
-                                Text(habit.name)
-                                Spacer()
-                                Text(habit.frequency)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .foregroundStyle(.primary)
                     }
                 }
 
@@ -183,7 +165,7 @@ struct CalendarScreen: View {
                     ContentUnavailableView(
                         "Keine Termine",
                         systemImage: "calendar",
-                        description: Text("Erlaube Len den Zugriff auf deinen Apple-Kalender.")
+                        description: Text("Erlaube Mind den Zugriff auf deinen Apple-Kalender.")
                     )
                 } else {
                     ForEach(service.events) { event in
@@ -353,7 +335,7 @@ struct CountdownDetailView: View {
 struct SettingsScreen: View {
     var body: some View {
         Form {
-            Section("Len") {
+            Section("Mind") {
                 Text("Deine zentrale persönliche App")
             }
             Section("Integrationen") {
@@ -372,7 +354,7 @@ struct MailScreen: View {
         ContentUnavailableView(
             "Mail",
             systemImage: "envelope",
-            description: Text("Len kann später direkt den Apple-Mail-Composer öffnen.")
+            description: Text("Mind kann später direkt den Apple-Mail-Composer öffnen.")
         )
         .navigationTitle("Mail")
     }

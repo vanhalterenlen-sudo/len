@@ -13,7 +13,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.mind.app
         INFOPLIST_KEY_CFBundleDisplayName: Mind
         INFOPLIST_KEY_NSCameraUsageDescription: ""
-        INFOPLIST_KEY_NSCalendarsUsageDescription: Len benötigt Kalenderzugriff, um Termine in der App anzuzeigen.
-        INFOPLIST_KEY_NSRemindersUsageDescription: Len benötigt Erinnerungszugriff, um deine Aufgaben zu verwalten.
+        INFOPLIST_KEY_NSCalendarsUsageDescription: Mind benötigt Kalenderzugriff, um Termine in der App anzuzeigen.
+        INFOPLIST_KEY_NSRemindersUsageDescription: Mind benötigt Erinnerungszugriff, um deine Aufgaben zu verwalten.
         INFOPLIST_KEY_NSSupportsLiveActivities: true
         SWIFT_VERSION: "6.0"

@@ -1,6 +1,7 @@
 import SwiftUI
 import EventKit
 import MessageUI
+import AppIntents
 
 @main
 struct MindApp: App {
@@ -36,6 +37,7 @@ struct MindRootView: View {
                 .tag(3)
         }
         .tint(.primary)
+        .tabViewStyle(.automatic)
     }
 }
 
@@ -85,11 +87,7 @@ struct ChecklistHome: View {
                                         Spacer()
                                     }
                                     .padding()
-                                    .background(.background)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.08))
-                                    }
+                                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -147,11 +145,7 @@ struct ChecklistCategory: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20).stroke(.primary.opacity(0.08))
-        }
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 }
 
@@ -253,8 +247,7 @@ struct MindCalendarView: View {
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding()
-                                    .background(.background)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
                                 }
                             }
                         }
@@ -278,8 +271,7 @@ struct MindCalendarView: View {
                                         .font(.caption.monospacedDigit())
                                 }
                                 .padding()
-                                .background(.background)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
                             }
                         }
                     }

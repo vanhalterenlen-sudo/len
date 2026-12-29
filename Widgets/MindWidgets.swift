@@ -191,19 +191,40 @@ struct OpenWidget: Widget {
     }
 }
 
-struct MorningLiveActivity: Widget {
-    var body: some WidgetConfiguration {
-        ActivityConfiguration(for: RoutineAttributes.self) { context in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(context.attributes.name).font(.headline)
-                ForEach(Array(context.attributes.steps.enumerated()), id: \.offset) { index, step in
+// Zeigt 8 Schritte in zwei Spalten; offene zuerst, damit nach dem Abhaken die nächsten nachrücken
+struct RoutineCardView: View {
+    let name: String
+    let steps: [String]
+    let done: [Bool]
+
+    private func isDone(_ index: Int) -> Bool { done.indices.contains(index) && done[index] }
+
+    var body: some View {
+        let open = steps.indices.filter { !isDone($0) }
+        let visible = (open + steps.indices.filter { isDone($0) }).prefix(8)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(name).font(.headline).lineLimit(1)
+                Spacer()
+                Text("\(steps.count - open.count)/\(steps.count)").font(.subheadline.monospacedDigit())
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                ForEach(Array(visible), id: \.self) { index in
                     Button(intent: ToggleStepIntent(index: index)) {
-                        CheckRow(title: step, done: context.state.done.indices.contains(index) && context.state.done[index])
+                        CheckRow(title: steps[index], done: isDone(index))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding()
+        }
+        .padding(14)
+    }
+}
+
+struct MorningLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: RoutineAttributes.self) { context in
+            RoutineCardView(name: context.attributes.name, steps: context.attributes.steps, done: context.state.done)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) { Text(context.attributes.name) }

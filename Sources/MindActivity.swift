@@ -58,15 +58,16 @@ enum MorningActivity {
               let routine = morningRoutine(), !routine.steps.isEmpty else { return }
         let calendar = Calendar.current
         let hour = calendar.component(.hour, from: .now)
-        let now = (5..<11).contains(hour) && !routine.completedDates.contains(MindStore.dayKey(.now))
+        let today = MindStore.dayKey(.now)
+        let now = (5..<11).contains(hour) && !routine.completedDates.contains(today)
         guard let next = calendar.nextDate(after: .now, matching: DateComponents(hour: 7, minute: 0), matchingPolicy: .nextTime) else { return }
-        let day = MindStore.dayKey(now ? .now : next)
+        let day = now ? today : MindStore.dayKey(next)
+        // iOS begrenzt die Datenmenge einer Live-Aktivität, deshalb höchstens 30 Schritte
+        let steps = Array(routine.steps.prefix(30))
         let all = Activity<RoutineAttributes>.activities
-        if all.contains(where: { $0.attributes.day == day }) { return }
+        if all.contains(where: { $0.attributes.day == day && $0.attributes.steps == steps }) { return }
 
-        let attributes = RoutineAttributes(routineID: routine.id.uuidString, name: routine.name, steps: Array(routine.steps.prefix(4)), day: day)
-        let content = ActivityContent(state: RoutineAttributes.ContentState(done: attributes.steps.map { _ in false }), staleDate: nil)
-        for old in all where old.attributes.day < MindStore.dayKey(.now) {
+        for old in all where old.attributes.day < today || old.attributes.day == day {
             let id = old.id
             Task {
                 for activity in Activity<RoutineAttributes>.activities where activity.id == id {
@@ -74,6 +75,8 @@ enum MorningActivity {
                 }
             }
         }
+        let attributes = RoutineAttributes(routineID: routine.id.uuidString, name: routine.name, steps: steps, day: day)
+        let content = ActivityContent(state: RoutineAttributes.ContentState(done: steps.map { _ in false }), staleDate: nil)
         if now {
             _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
         } else {

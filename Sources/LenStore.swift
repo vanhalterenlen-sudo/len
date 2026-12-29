@@ -8,13 +8,6 @@ struct LenTask: Identifiable, Codable, Hashable {
     var isDone: Bool
 }
 
-struct LenHabit: Identifiable, Codable, Hashable {
-    let id: UUID
-    var name: String
-    var frequency: String
-    var completedToday: Bool
-}
-
 struct LenRoutine: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
@@ -47,11 +40,6 @@ struct LenGoal: Identifiable, Codable, Hashable {
 @Observable
 final class LenStore {
     var tasks: [LenTask] = []
-    var habits: [LenHabit] = [
-        LenHabit(id: UUID(), name: "Wasser trinken", frequency: "Täglich", completedToday: false),
-        LenHabit(id: UUID(), name: "Bewegen", frequency: "Täglich", completedToday: false),
-        LenHabit(id: UUID(), name: "Lesen", frequency: "Täglich", completedToday: false)
-    ]
     var routines: [LenRoutine] = [
         LenRoutine(id: UUID(), name: "Morgenroutine", steps: ["Aufstehen", "Wasser trinken", "Bewegen", "Tagesplan prüfen"]),
         LenRoutine(id: UUID(), name: "Abendroutine", steps: ["Aufgaben abschließen", "Morgen vorbereiten", "Schlafen"])
@@ -94,11 +82,6 @@ final class LenStore {
     func deleteTasks(at offsets: IndexSet) {
         tasks.remove(atOffsets: offsets)
         save()
-    }
-
-    func toggleHabit(_ habit: LenHabit) {
-        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
-        habits[index].completedToday.toggle()
     }
 
     private func load() {

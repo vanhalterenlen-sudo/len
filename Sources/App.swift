@@ -58,7 +58,6 @@ struct TodayView: View {
                     DashboardCard(title: "Heute", icon: "sun.max") {
                         HStack {
                             Metric(title: "Aufgaben", value: "\(store.tasks.filter { !$0.isDone }.count)")
-                            Metric(title: "Gewohnheiten", value: "\(store.habits.filter { $0.completedToday }.count)/\(store.habits.count)")
                             Metric(title: "Ziele", value: "\(store.goals.count)")
                         }
                     }

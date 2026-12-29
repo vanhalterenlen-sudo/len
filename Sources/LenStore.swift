@@ -58,7 +58,10 @@ final class MindStore {
 
     private let stateKey = "mind.state"
 
-    init() { load() }
+    init() {
+        load()
+        refreshNotifications()
+    }
 
     var nextCountdown: MindCountdown? {
         countdowns.filter { $0.targetDate > .now }.min { $0.targetDate < $1.targetDate }
@@ -71,6 +74,10 @@ final class MindStore {
     var currentStreak: Int {
         var streak = 0
         var date = Calendar.current.startOfDay(for: .now)
+        // Heute noch nichts erledigt: die Serie von gestern bleibt stehen
+        if !activityDays.contains(todayKey) {
+            date = Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date
+        }
         while activityDays.contains(Self.dayKey(date)) {
             streak += 1
             guard let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { break }
@@ -163,10 +170,22 @@ final class MindStore {
         if let data = try? JSONEncoder().encode(state) {
             UserDefaults.standard.set(data, forKey: stateKey)
         }
+        refreshNotifications()
+    }
+
+    private func refreshNotifications() {
+        let open = tasks.filter { !$0.isDone && ($0.dueDate.map { Calendar.current.isDateInToday($0) } ?? true) }.count
+        MindNotifications.refresh(
+            openTasks: open,
+            activeToday: activityDays.contains(todayKey),
+            countdowns: countdowns.map { ($0.title, $0.targetDate) }
+        )
     }
 
     static func dayKey(_ date: Date) -> String {
-        date.formatted(.iso8601.year().month().day())
+        // Lokale Zeitzone, sonst zählt kurz nach Mitternacht noch der Vortag
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 }
 

@@ -1,371 +1,513 @@
 import SwiftUI
+import EventKit
+import MessageUI
 
 @main
 struct MindApp: App {
-    @State private var store = LenStore()
+    @State private var store = MindStore()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MindRootView()
                 .environment(store)
         }
     }
 }
 
-struct ContentView: View {
-    @Environment(LenStore.self) private var store
-    @State private var selectedTab = 0
+struct MindRootView: View {
+    @State private var tab = 0
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            TodayView()
-                .tabItem { Label("Heute", systemImage: "house.fill") }
+        TabView(selection: $tab) {
+            ChecklistHome()
+                .tabItem { Label("Checkliste", systemImage: "checkmark") }
                 .tag(0)
 
-            PlanView()
-                .tabItem { Label("Plan", systemImage: "checklist") }
+            MindCalendarView()
+                .tabItem { Label("Kalender", systemImage: "calendar") }
                 .tag(1)
 
-            CalendarScreen()
-                .tabItem { Label("Kalender", systemImage: "calendar") }
+            TasksView()
+                .tabItem { Label("Aufgaben", systemImage: "list.bullet") }
                 .tag(2)
 
-            GoalsView()
-                .tabItem { Label("Ziele", systemImage: "target") }
+            MindSettingsView()
+                .tabItem { Label("Einstellungen", systemImage: "gearshape") }
                 .tag(3)
-
-            MoreView()
-                .tabItem { Label("Mehr", systemImage: "ellipsis") }
-                .tag(4)
         }
-        .tint(.black)
+        .tint(.primary)
     }
 }
 
-struct TodayView: View {
-    @Environment(LenStore.self) private var store
+// MARK: - 1. Checkliste
+
+struct ChecklistHome: View {
+    @Environment(MindStore.self) private var store
+    @State private var showTask = false
+    @State private var showCategory = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(greeting)
-                        .font(.largeTitle.bold())
-
-                    Text("Alles an einem Ort.")
-                        .foregroundStyle(.secondary)
-
-                    DashboardCard(title: "Heute", icon: "sun.max") {
-                        HStack {
-                            Metric(title: "Aufgaben", value: "\(store.tasks.filter { !$0.isDone }.count)")
-                            Metric(title: "Ziele", value: "\(store.goals.count)")
-                        }
-                    }
-
-                    if let next = store.nextCountdown {
-                        DashboardCard(title: next.title, icon: "timer") {
-                            Text(next.remainingText)
-                                .font(.system(size: 34, weight: .semibold, design: .rounded))
-                        }
-                    }
-
-                    DashboardCard(title: "Nächste Aufgaben", icon: "checkmark.circle") {
-                        if store.tasks.isEmpty {
-                            Text("Noch keine Aufgaben.")
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Mind")
+                                .font(.largeTitle.bold())
+                            Text("Deine Checkliste für heute")
                                 .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(store.tasks.filter { !$0.isDone }.prefix(4)) { task in
-                                TaskRow(task: task)
+                        }
+                        Spacer()
+                        StreakBadge(streak: store.currentStreak)
+                    }
+
+                    ForEach(store.categories) { category in
+                        ChecklistCategory(category: category)
+                    }
+
+                    if !store.routines.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Routinen")
+                                .font(.title3.bold())
+
+                            ForEach(store.routines) { routine in
+                                Button {
+                                    store.completeRoutine(routine)
+                                } label: {
+                                    HStack {
+                                        Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "circle")
+                                        VStack(alignment: .leading) {
+                                            Text(routine.name).font(.headline)
+                                            Text("\(routine.steps.count) Schritte")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding()
+                                    .background(.background)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.08))
+                                    }
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
                 .padding()
             }
-            .navigationTitle("Mind")
+            .background(Color(uiColor: .systemGroupedBackground))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Aufgabe hinzufügen") { showTask = true }
+                        Button("Kategorie hinzufügen") { showCategory = true }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showTask) { NewMindTaskView() }
+            .sheet(isPresented: $showCategory) { NewCategoryView() }
         }
-    }
-
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: .now)
-        if hour < 12 { return "Guten Morgen" }
-        if hour < 18 { return "Guten Tag" }
-        return "Guten Abend"
     }
 }
 
-struct PlanView: View {
-    @Environment(LenStore.self) private var store
-    @State private var showingTask = false
+struct ChecklistCategory: View {
+    @Environment(MindStore.self) private var store
+    let category: MindCategory
+
+    var body: some View {
+        let items = store.tasks.filter { $0.categoryID == category.id }
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text(category.name)
+                .font(.title3.bold())
+
+            if items.isEmpty {
+                Text("Keine Aufgaben")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(items) { task in
+                    Button { store.toggleTask(task) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
+                            Text(task.title)
+                                .strikethrough(task.isDone)
+                            Spacer()
+                        }
+                        .padding(.vertical, 4)
+                        .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20).stroke(.primary.opacity(0.08))
+        }
+    }
+}
+
+struct StreakBadge: View {
+    let streak: Int
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("🔥 \(streak)")
+                .font(.headline)
+            Text("Tage")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.background)
+        .clipShape(Capsule())
+        .overlay { Capsule().stroke(.primary.opacity(0.08)) }
+    }
+}
+
+// MARK: - 2. Kalender
+
+struct MindCalendarView: View {
+    @State private var service = CalendarService()
+    @State private var month = Date()
+    @State private var selectedDate: Date?
+    @Environment(MindStore.self) private var store
+
+    private var monthDays: [Date] {
+        let calendar = Calendar.current
+        guard let interval = calendar.dateInterval(of: .month, for: month),
+              let firstWeek = calendar.dateInterval(of: .weekOfYear, for: interval.start),
+              let lastWeek = calendar.dateInterval(of: .weekOfYear, for: interval.end.addingTimeInterval(-1)) else { return [] }
+        var dates: [Date] = []
+        var date = firstWeek.start
+        while date < lastWeek.end {
+            dates.append(date)
+            date = calendar.date(byAdding: .day, value: 1, to: date)!
+        }
+        return dates
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    HStack {
+                        Button { changeMonth(-1) } label: { Image(systemName: "chevron.left") }
+                        Spacer()
+                        Text(month.formatted(.dateTime.month(.wide).year()))
+                            .font(.title2.bold())
+                        Spacer()
+                        Button { changeMonth(1) } label: { Image(systemName: "chevron.right") }
+                    }
+
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 10) {
+                        ForEach(["Mo","Di","Mi","Do","Fr","Sa","So"], id: \.self) {
+                            Text($0).font(.caption.bold()).foregroundStyle(.secondary)
+                        }
+
+                        ForEach(monthDays, id: \.self) { date in
+                            let hasEvent = service.events.contains { Calendar.current.isDate($0.date, inSameDayAs: date) }
+                            let isSelected = selectedDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
+
+                            Button {
+                                selectedDate = date
+                            } label: {
+                                VStack(spacing: 3) {
+                                    Text(date.formatted(.dateTime.day()))
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        .background(isSelected ? Color.primary : .clear)
+                                        .foregroundStyle(isSelected ? Color(uiColor: .systemBackground) : .primary)
+                                        .clipShape(Circle())
+                                    Circle()
+                                        .fill(hasEvent ? Color.red : .clear)
+                                        .frame(width: 5, height: 5)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if let selectedDate {
+                        let events = service.events.filter { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                                .font(.title3.bold())
+                            if events.isEmpty {
+                                Text("Kein Termin an diesem Tag.")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ForEach(events) { event in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(event.title).font(.headline)
+                                        Text(event.date.formatted(date: .omitted, time: .shortened))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding()
+                                    .background(.background)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                }
+                            }
+                        }
+                    }
+
+                    if !monthCountdowns.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Countdowns dieses Monats")
+                                .font(.title3.bold())
+                            ForEach(monthCountdowns) { countdown in
+                                HStack {
+                                    Image(systemName: "timer")
+                                    VStack(alignment: .leading) {
+                                        Text(countdown.title)
+                                        Text(countdown.targetDate.formatted(date: .abbreviated, time: .shortened))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(countdown.remainingText)
+                                        .font(.caption.monospacedDigit())
+                                }
+                                .padding()
+                                .background(.background)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                            }
+                        }
+                    }
+                }
+                .padding()
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("Kalender")
+            .task { await service.load() }
+        }
+    }
+
+    private var monthCountdowns: [MindCountdown] {
+        store.countdowns.filter {
+            Calendar.current.isDate($0.targetDate, equalTo: month, toGranularity: .month)
+        }.sorted { $0.targetDate < $1.targetDate }
+    }
+
+    private func changeMonth(_ value: Int) {
+        month = Calendar.current.date(byAdding: .month, value: value, to: month) ?? month
+    }
+}
+
+// MARK: - 3. Aufgaben
+
+struct TasksView: View {
+    @Environment(MindStore.self) private var store
+    @State private var showTask = false
+    @State private var messageTask: MindTask?
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Aufgaben") {
-                    ForEach(store.tasks) { task in
-                        TaskRow(task: task)
-                            .swipeActions {
-                                Button(role: .destructive) { store.deleteTask(task) } label: {
-                                    Label("Löschen", systemImage: "trash")
-                                }
-                            }
-                    }
-                    .onDelete { offsets in
-                        store.deleteTasks(at: offsets)
+                Section("Checklisten-Kategorien") {
+                    ForEach(store.categories) { category in
+                        NavigationLink(category.name) {
+                            CategoryTasksView(category: category)
+                        }
                     }
                 }
 
                 Section("Routinen") {
                     ForEach(store.routines) { routine in
-                        NavigationLink(routine.name) {
-                            RoutineDetailView(routine: routine)
-                        }
-                    }
-                }
-
-                Section("Countdowns") {
-                    ForEach(store.countdowns) { countdown in
-                        NavigationLink {
-                            CountdownDetailView(countdown: countdown)
-                        } label: {
-                            HStack {
-                                Image(systemName: "timer")
-                                Text(countdown.title)
-                                Spacer()
-                                Text(countdown.remainingText)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(routine.name)
+                                Text("\(routine.steps.count) Schritte")
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Plan")
-            .toolbar {
-                Button {
-                    showingTask = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-            .sheet(isPresented: $showingTask) {
-                NewTaskView()
-            }
-        }
-    }
-}
-
-struct CalendarScreen: View {
-    @State private var service = CalendarService()
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if service.events.isEmpty {
-                    ContentUnavailableView(
-                        "Keine Termine",
-                        systemImage: "calendar",
-                        description: Text("Erlaube Mind den Zugriff auf deinen Apple-Kalender.")
-                    )
-                } else {
-                    ForEach(service.events) { event in
-                        VStack(alignment: .leading) {
-                            Text(event.title).font(.headline)
-                            Text(event.date.formatted(date: .abbreviated, time: .shortened))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Kalender")
-            .toolbar {
-                Button("Synchronisieren") {
-                    Task { await service.load() }
-                }
-            }
-            .task {
-                await service.load()
-            }
-        }
-    }
-}
-
-struct GoalsView: View {
-    @Environment(LenStore.self) private var store
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(store.goals) { goal in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(goal.title).font(.headline)
                             Spacer()
-                            Text("\(Int(goal.progress * 100))%")
-                                .foregroundStyle(.secondary)
+                            Button {
+                                store.completeRoutine(routine)
+                            } label: {
+                                Image(systemName: store.isRoutineDoneToday(routine) ? "checkmark.circle.fill" : "circle")
+                            }
+                            .buttonStyle(.borderless)
                         }
-                        ProgressView(value: goal.progress)
+                    }
+                }
+
+                Section("iMessage") {
+                    Text("Mind kann Aufgaben über Nachrichten teilen. Das Lesen fremder iMessage-Nachrichten ist durch iOS aus Datenschutzgründen nicht erlaubt.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Aufgaben teilen") {
+                    ForEach(store.tasks) { task in
+                        Button {
+                            messageTask = task
+                        } label: {
+                            Label(task.title, systemImage: "message")
+                        }
                     }
                 }
             }
-            .navigationTitle("Ziele")
-        }
-    }
-}
-
-struct MoreView: View {
-    var body: some View {
-        NavigationStack {
-            List {
-                NavigationLink("Einstellungen") { SettingsScreen() }
-                NavigationLink("Mail") { MailScreen() }
-                NavigationLink("Erinnerungen") { RemindersScreen() }
+            .navigationTitle("Aufgaben")
+            .toolbar {
+                Button { showTask = true } label: { Image(systemName: "plus") }
             }
-            .navigationTitle("Mehr")
+            .sheet(isPresented: $showTask) { NewMindTaskView() }
+            .sheet(item: $messageTask) { task in
+                MessageComposer(body: "Neue Mind-Aufgabe: \(task.title)")
+            }
         }
     }
 }
 
-struct DashboardCard<Content: View>: View {
-    let title: String
-    let icon: String
-    @ViewBuilder let content: Content
+struct CategoryTasksView: View {
+    @Environment(MindStore.self) private var store
+    let category: MindCategory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: icon)
-                .font(.headline)
-            content
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(.black.opacity(0.08))
-        }
-    }
-}
-
-struct Metric: View {
-    let title: String
-    let value: String
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(value).font(.title2.bold())
-            Text(title).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct TaskRow: View {
-    @Environment(LenStore.self) private var store
-    let task: LenTask
-
-    var body: some View {
-        Button {
-            store.toggleTask(task)
-        } label: {
-            HStack {
-                Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                VStack(alignment: .leading) {
-                    Text(task.title)
-                    if let date = task.dueDate {
-                        Text(date.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+        List {
+            ForEach(store.tasks.filter { $0.categoryID == category.id }) { task in
+                Button { store.toggleTask(task) } label: {
+                    Label(task.title, systemImage: task.isDone ? "checkmark.circle.fill" : "circle")
                 }
-                Spacer()
+                .foregroundStyle(.primary)
             }
-            .foregroundStyle(.primary)
         }
+        .navigationTitle(category.name)
     }
 }
 
-struct NewTaskView: View {
-    @Environment(LenStore.self) private var store
+struct NewMindTaskView: View {
+    @Environment(MindStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
+    @State private var categoryID: UUID?
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Aufgabe", text: $title)
+                Picker("Kategorie", selection: $categoryID) {
+                    Text("Kategorie wählen").tag(Optional<UUID>.none)
+                    ForEach(store.categories) { category in
+                        Text(category.name).tag(Optional(category.id))
+                    }
+                }
             }
+            .onAppear { categoryID = categoryID ?? store.categories.first?.id }
             .navigationTitle("Neue Aufgabe")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hinzufügen") {
-                        store.addTask(title: title)
+                        if let categoryID { store.addTask(title: title, categoryID: categoryID) }
                         dismiss()
                     }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || categoryID == nil)
                 }
             }
         }
     }
 }
 
-struct RoutineDetailView: View {
-    let routine: LenRoutine
-    var body: some View {
-        List(routine.steps, id: \.self) { Text($0) }
-            .navigationTitle(routine.name)
-    }
-}
+struct NewCategoryView: View {
+    @Environment(MindStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
 
-struct CountdownDetailView: View {
-    let countdown: LenCountdown
     var body: some View {
-        VStack(spacing: 16) {
-            Text(countdown.title).font(.title.bold())
-            Text(countdown.remainingText)
-                .font(.system(size: 56, weight: .bold, design: .rounded))
+        NavigationStack {
+            Form { TextField("Name", text: $name) }
+                .navigationTitle("Neue Kategorie")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Hinzufügen") {
+                            store.addCategory(name: name)
+                            dismiss()
+                        }
+                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-struct SettingsScreen: View {
+// MARK: - 4. Einstellungen
+
+struct MindSettingsView: View {
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink {
+                        AccountView()
+                    } label: {
+                        Label("Account", systemImage: "person.crop.circle")
+                    }
+                }
+
+                Section("Integrationen") {
+                    Label("Apple Kalender", systemImage: "calendar")
+                    Label("Apple Erinnerungen", systemImage: "checklist")
+                    Label("Apple Health", systemImage: "heart.fill")
+                    Label("Nachrichten", systemImage: "message")
+                    Label("Mail", systemImage: "envelope")
+                }
+
+                Section("Mind") {
+                    Toggle("Systemmodus", isOn: .constant(true))
+                    Text("Mind folgt automatisch dem hellen oder dunklen Erscheinungsbild deines iPhones.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Einstellungen")
+        }
+    }
+}
+
+struct AccountView: View {
     var body: some View {
         Form {
-            Section("Mind") {
-                Text("Deine zentrale persönliche App")
-            }
-            Section("Integrationen") {
-                Label("Apple Kalender", systemImage: "calendar")
-                Label("Erinnerungen", systemImage: "checklist")
-                Label("Mail", systemImage: "envelope")
-                Label("Apple Health", systemImage: "heart.fill")
+            Section("Account") {
+                Text("Account")
+                Text("Profil und Synchronisierung kommen hier hinein.")
+                    .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Einstellungen")
+        .navigationTitle("Account")
     }
 }
 
-struct MailScreen: View {
-    var body: some View {
-        ContentUnavailableView(
-            "Mail",
-            systemImage: "envelope",
-            description: Text("Mind kann später direkt den Apple-Mail-Composer öffnen.")
-        )
-        .navigationTitle("Mail")
-    }
-}
+// MARK: - Mail / Messages
 
-struct RemindersScreen: View {
-    var body: some View {
-        ContentUnavailableView(
-            "Erinnerungen",
-            systemImage: "checklist",
-            description: Text("Hier werden deine Apple-Erinnerungen eingebunden.")
-        )
-        .navigationTitle("Erinnerungen")
+struct MessageComposer: UIViewControllerRepresentable {
+    let body: String
+
+    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
+        func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
+            controller.dismiss(animated: true)
+        }
     }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> MFMessageComposeViewController {
+        let controller = MFMessageComposeViewController()
+        controller.messageComposeDelegate = context.coordinator
+        controller.body = body
+        return controller
+    }
+
+    func updateUIViewController(_ controller: MFMessageComposeViewController, context: Context) {}
 }

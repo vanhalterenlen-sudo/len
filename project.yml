@@ -1,7 +1,7 @@
 name: Mind
 options:
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.0"
 targets:
   Len:
     type: application
@@ -16,3 +16,4 @@ targets:
         INFOPLIST_KEY_NSCalendarsUsageDescription: Len benötigt Kalenderzugriff, um Termine in der App anzuzeigen.
         INFOPLIST_KEY_NSRemindersUsageDescription: Len benötigt Erinnerungszugriff, um deine Aufgaben zu verwalten.
         INFOPLIST_KEY_NSSupportsLiveActivities: true
+        SWIFT_VERSION: "6.0"

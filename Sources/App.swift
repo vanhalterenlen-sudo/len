@@ -651,18 +651,49 @@ struct MindSettingsView: View {
                 }
 
                 Section("Integrationen") {
-                    Label("Apple Kalender", systemImage: "calendar")
-                    Label("Apple Erinnerungen", systemImage: "checklist")
-                    Label("Apple Health", systemImage: "heart.fill")
-                    Label("Nachrichten", systemImage: "message")
-                    Label("Mail", systemImage: "envelope")
+                    NavigationLink {
+                        IntegrationDetailView(title: "Apple Kalender", icon: "calendar", description: "Kalenderzugriff und Termine für Mind.", actionTitle: "Kalender öffnen")
+                    } label: {
+                        Label("Apple Kalender", systemImage: "calendar")
+                    }
+
+                    NavigationLink {
+                        IntegrationDetailView(title: "Apple Erinnerungen", icon: "checklist", description: "Aufgaben aus Apple Erinnerungen mit Mind verbinden.", actionTitle: "Erinnerungen öffnen")
+                    } label: {
+                        Label("Apple Erinnerungen", systemImage: "checklist")
+                    }
+
+                    NavigationLink {
+                        IntegrationDetailView(title: "Apple Health", icon: "heart.fill", description: "Gesundheitsdaten für unterstützte Mind-Funktionen.", actionTitle: "Health öffnen")
+                    } label: {
+                        Label("Apple Health", systemImage: "heart.fill")
+                    }
+
+                    NavigationLink {
+                        IntegrationDetailView(title: "Nachrichten", icon: "message", description: "Nachrichten aus Mind heraus vorbereiten und senden.", actionTitle: "Nachricht erstellen")
+                    } label: {
+                        Label("Nachrichten", systemImage: "message")
+                    }
+
+                    NavigationLink {
+                        IntegrationDetailView(title: "Mail", icon: "envelope", description: "E-Mail direkt aus Mind vorbereiten.", actionTitle: "E-Mail erstellen")
+                    } label: {
+                        Label("Mail", systemImage: "envelope")
+                    }
                 }
 
                 Section("Mind") {
-                    Toggle("Systemmodus", isOn: .constant(true))
-                    Text("Mind folgt automatisch dem hellen oder dunklen Erscheinungsbild deines iPhones.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    NavigationLink {
+                        AppearanceView()
+                    } label: {
+                        Label("Erscheinungsbild", systemImage: "circle.lefthalf.filled")
+                    }
+
+                    NavigationLink {
+                        NotificationsSettingsView()
+                    } label: {
+                        Label("Benachrichtigungen", systemImage: "bell")
+                    }
                 }
             }
             .navigationTitle("Einstellungen")
@@ -674,12 +705,72 @@ struct AccountView: View {
     var body: some View {
         Form {
             Section("Account") {
-                Text("Account")
-                Text("Profil und Synchronisierung kommen hier hinein.")
+                Text("Mind")
+                    .font(.headline)
+                Text("Profil und Synchronisierung können hier eingerichtet werden.")
                     .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Account")
+    }
+}
+
+struct IntegrationDetailView: View {
+    let title: String
+    let icon: String
+    let description: String
+    let actionTitle: String
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: icon)
+                .font(.system(size: 42, weight: .medium))
+                .foregroundStyle(.primary)
+
+            Text(title)
+                .font(.title2.bold())
+
+            Text(description)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+
+            Button(actionTitle) {
+                // Verbindung/Composer wird in der jeweiligen Integration ergänzt.
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(24)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AppearanceView: View {
+    @AppStorage("mind.appearance") private var appearance = "system"
+
+    var body: some View {
+        Form {
+            Section("Erscheinungsbild") {
+                Picker("Modus", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Hell").tag("light")
+                    Text("Dunkel").tag("dark")
+                }
+                .pickerStyle(.inline)
+            }
+        }
+        .navigationTitle("Erscheinungsbild")
+    }
+}
+
+struct NotificationsSettingsView: View {
+    @AppStorage("mind.notifications") private var notifications = true
+
+    var body: some View {
+        Form {
+            Toggle("Benachrichtigungen", isOn: $notifications)
+        }
+        .navigationTitle("Benachrichtigungen")
     }
 }
 

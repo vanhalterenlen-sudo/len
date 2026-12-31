@@ -664,12 +664,6 @@ struct MindSettingsView: View {
                     }
 
                     NavigationLink {
-                        IntegrationDetailView(title: "Apple Health", icon: "heart.fill", description: "Gesundheitsdaten für unterstützte Mind-Funktionen.", actionTitle: "Health öffnen")
-                    } label: {
-                        Label("Apple Health", systemImage: "heart.fill")
-                    }
-
-                    NavigationLink {
                         IntegrationDetailView(title: "Nachrichten", icon: "message", description: "Nachrichten aus Mind heraus vorbereiten und senden.", actionTitle: "Nachricht erstellen")
                     } label: {
                         Label("Nachrichten", systemImage: "message")

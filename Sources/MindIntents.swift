@@ -35,8 +35,8 @@ struct MindShortcuts: AppShortcutsProvider {
             AppShortcut(
                 intent: AddMindTaskIntent(),
                 phrases: [
-                    "Füge eine Aufgabe zu \\(.applicationName) hinzu",
-                    "Neue Aufgabe in \\(.applicationName)"
+                    "Füge eine Aufgabe zu \(.applicationName) hinzu",
+                    "Neue Aufgabe in \(.applicationName)"
                 ],
                 shortTitle: "Aufgabe hinzufügen",
                 systemImageName: "checkmark.circle"

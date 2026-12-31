@@ -14,6 +14,11 @@ enum MindNotifications {
         Task { @MainActor in MorningActivity.sync() }
         let center = UNUserNotificationCenter.current()
         center.delegate = MindNotificationDelegate.shared
+        // Schalter in den Einstellungen
+        if UserDefaults.standard.object(forKey: "mind.notifications") as? Bool == false {
+            center.removeAllPendingNotificationRequests()
+            return
+        }
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             guard granted else { return }
             schedule(openTasks: openTasks, activeToday: activeToday, countdowns: countdowns)

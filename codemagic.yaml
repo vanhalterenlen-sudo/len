@@ -1,0 +1,41 @@
+workflows:
+  unsigned-ios-ipa:
+    name: Mind unsigned IPA
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.0
+      vars:
+        BUNDLE_ID: de.mind.app
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Build unsigned archive
+        script: |
+          set -e
+          xcodebuild \
+            -project Mind.xcodeproj \
+            -scheme Len \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$CM_BUILD_DIR/Mind.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH="$CM_BUILD_DIR/Mind.xcarchive/Products/Applications/Mind.app"
+          test -d "$APP_PATH"
+          rm -rf "$CM_BUILD_DIR/Payload"
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/Payload/Mind.app"
+          cd "$CM_BUILD_DIR"
+          /usr/bin/zip -qry "Mind-unsigned.ipa" Payload
+    artifacts:
+      - $CM_BUILD_DIR/Mind-unsigned.ipa
+      - $CM_BUILD_DIR/Mind.xcarchive.zip

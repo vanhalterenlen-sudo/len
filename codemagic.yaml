@@ -29,8 +29,8 @@ workflows:
       - name: Package unsigned IPA
         script: |
           set -e
-          APP_PATH="$CM_BUILD_DIR/Mind.xcarchive/Products/Applications/Mind.app"
-          test -d "$APP_PATH"
+          APP_PATH="$(find "$CM_BUILD_DIR/Mind.xcarchive/Products/Applications" -maxdepth 1 -type d -name "*.app" -print -quit)"
+          test -n "$APP_PATH"
           rm -rf "$CM_BUILD_DIR/Payload"
           mkdir -p "$CM_BUILD_DIR/Payload"
           cp -R "$APP_PATH" "$CM_BUILD_DIR/Payload/Mind.app"

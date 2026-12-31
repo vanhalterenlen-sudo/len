@@ -130,7 +130,8 @@ struct ProgressRing: View {
     }
 }
 
-func mindWidget<V: View>(_ kind: String, _ name: String, _ families: [WidgetFamily], @ViewBuilder view: @escaping (MindEntry) -> V) -> some WidgetConfiguration {
+@MainActor
+func mindWidget<V: View>(_ kind: String, _ name: String, _ families: [WidgetFamily], @ViewBuilder view: @escaping @MainActor (MindEntry) -> V) -> some WidgetConfiguration {
     AppIntentConfiguration(kind: kind, intent: MindConfig.self, provider: MindProvider()) { entry in
         view(entry).containerBackground(.background, for: .widget)
     }

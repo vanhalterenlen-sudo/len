@@ -17,6 +17,15 @@ struct MindApp: App {
 
 struct MindRootView: View {
     @State private var tab = 0
+    @AppStorage("mind.appearance") private var appearance = "system"
+
+    private var preferredScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -38,6 +47,7 @@ struct MindRootView: View {
         }
         .tint(.primary)
         .tabViewStyle(.automatic)
+        .preferredColorScheme(preferredScheme)
     }
 }
 

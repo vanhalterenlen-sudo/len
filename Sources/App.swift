@@ -642,105 +642,111 @@ struct MindSettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink {
-                        AccountView()
-                    } label: {
-                        Label("Account", systemImage: "person.crop.circle")
-                    }
+                NavigationLink {
+                    AccountView()
+                } label: {
+                    SettingsRow(title: "Account", systemImage: "person.crop.circle")
                 }
 
-                Section("Integrationen") {
-                    NavigationLink {
-                        IntegrationDetailView(title: "Apple Kalender", icon: "calendar", description: "Kalenderzugriff und Termine für Mind.", actionTitle: "Kalender öffnen")
-                    } label: {
-                        Label("Apple Kalender", systemImage: "calendar")
-                    }
-
-                    NavigationLink {
-                        IntegrationDetailView(title: "Apple Erinnerungen", icon: "checklist", description: "Aufgaben aus Apple Erinnerungen mit Mind verbinden.", actionTitle: "Erinnerungen öffnen")
-                    } label: {
-                        Label("Apple Erinnerungen", systemImage: "checklist")
-                    }
-
-                    NavigationLink {
-                        IntegrationDetailView(title: "Nachrichten", icon: "message", description: "Nachrichten aus Mind heraus vorbereiten und senden.", actionTitle: "Nachricht erstellen")
-                    } label: {
-                        Label("Nachrichten", systemImage: "message")
-                    }
-
-                    NavigationLink {
-                        IntegrationDetailView(title: "Mail", icon: "envelope", description: "E-Mail direkt aus Mind vorbereiten.", actionTitle: "E-Mail erstellen")
-                    } label: {
-                        Label("Mail", systemImage: "envelope")
-                    }
+                NavigationLink {
+                    MindSettingsDetailView()
+                } label: {
+                    SettingsRow(title: "Mind", systemImage: "brain.head.profile")
                 }
 
-                Section("Mind") {
-                    NavigationLink {
-                        AppearanceView()
-                    } label: {
-                        Label("Erscheinungsbild", systemImage: "circle.lefthalf.filled")
-                    }
+                NavigationLink {
+                    AppSettingsView()
+                } label: {
+                    SettingsRow(title: "App", systemImage: "app")
+                }
 
-                    NavigationLink {
-                        NotificationsSettingsView()
-                    } label: {
-                        Label("Benachrichtigungen", systemImage: "bell")
-                    }
+                NavigationLink {
+                    AboutMindView()
+                } label: {
+                    SettingsRow(title: "Über Mind", systemImage: "info.circle")
                 }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Einstellungen")
         }
     }
 }
 
+struct SettingsRow: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 24)
+                .foregroundStyle(.primary)
+
+            Text(title)
+                .font(.body)
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 struct AccountView: View {
+    @AppStorage("mind.account.name") private var name = ""
+
     var body: some View {
         Form {
             Section("Account") {
-                Text("Mind")
-                    .font(.headline)
-                Text("Profil und Synchronisierung können hier eingerichtet werden.")
-                    .foregroundStyle(.secondary)
+                TextField("Name", text: $name)
+            }
+
+            Section {
+                HStack {
+                    Label("Synchronisierung", systemImage: "arrow.triangle.2.circlepath")
+                    Spacer()
+                    Text("Bereit")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .navigationTitle("Account")
     }
 }
 
-struct IntegrationDetailView: View {
-    let title: String
-    let icon: String
-    let description: String
-    let actionTitle: String
+struct MindSettingsDetailView: View {
+    @AppStorage("mind.streak.enabled") private var streakEnabled = true
+    @AppStorage("mind.startOfWeek") private var startOfWeek = 2
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: icon)
-                .font(.system(size: 42, weight: .medium))
-                .foregroundStyle(.primary)
-
-            Text(title)
-                .font(.title2.bold())
-
-            Text(description)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-
-            Button(actionTitle) {
-                // Verbindung/Composer wird in der jeweiligen Integration ergänzt.
+        Form {
+            Section("Streak") {
+                Toggle("Streak aktiv", isOn: $streakEnabled)
+                Text("Mind zählt eine tägliche Aktivität als Fortschritt für deinen Streak.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderedProminent)
+
+            Section("Kalender") {
+                Picker("Wochenbeginn", selection: $startOfWeek) {
+                    Text("Montag").tag(2)
+                    Text("Sonntag").tag(1)
+                }
+            }
         }
-        .padding(24)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Mind")
     }
 }
 
-struct AppearanceView: View {
+struct AppSettingsView: View {
     @AppStorage("mind.appearance") private var appearance = "system"
+    @AppStorage("mind.notifications") private var notifications = true
 
     var body: some View {
         Form {
@@ -750,21 +756,37 @@ struct AppearanceView: View {
                     Text("Hell").tag("light")
                     Text("Dunkel").tag("dark")
                 }
-                .pickerStyle(.inline)
+            }
+
+            Section("Benachrichtigungen") {
+                Toggle("Benachrichtigungen", isOn: $notifications)
             }
         }
-        .navigationTitle("Erscheinungsbild")
+        .navigationTitle("App")
     }
 }
 
-struct NotificationsSettingsView: View {
-    @AppStorage("mind.notifications") private var notifications = true
-
+struct AboutMindView: View {
     var body: some View {
         Form {
-            Toggle("Benachrichtigungen", isOn: $notifications)
+            Section("Mind") {
+                HStack {
+                    Text("Version")
+                    Spacer()
+                    Text("1.0")
+                        .foregroundStyle(.secondary)
+                }
+                Text("Mind hilft dir dabei, deinen Tag, Routinen, Aufgaben, Ziele und Termine übersichtlich zu organisieren.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Link(destination: URL(string: "https://github.com/vanhalterenlen-sudo/len")!) {
+                    Label("Mind auf GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+            }
         }
-        .navigationTitle("Benachrichtigungen")
+        .navigationTitle("Über Mind")
     }
 }
 
